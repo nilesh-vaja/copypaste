@@ -51,5 +51,3 @@ Longer secure codes, rate limiting, password protection and upload progress.
 
 ---
 
-Semester 5 minor project, Diploma in Computer Engineering, Christ Polytechnic Institute, Rajkot.
-By Nilesh Vaja. Guide: Ms. Usha Parmar.
