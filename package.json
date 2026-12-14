@@ -1,0 +1,12 @@
+{
+  "name": "copypaste",
+  "version": "1.0.0",
+  "description": "Anonymous self-destructing code transfer service.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

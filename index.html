@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>codedrop — move code, leave no trace</title>
+<style>
+  :root {
+    --bg: #0f1310;
+    --panel: #171d18;
+    --panel2: #1d2420;
+    --ink: #d7e2d9;
+    --dim: #7d8a80;
+    --accent: #7ee081;
+    --accent-ink: #0c1c0e;
+    --danger: #e08a7e;
+    --border: #2a332c;
+    --mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: radial-gradient(1200px 600px at 70% -10%, #16241a 0%, var(--bg) 55%);
+    color: var(--ink);
+    font-family: var(--mono);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 48px;
+  }
+  header { text-align: center; margin: 24px 0 28px; }
+  header h1 { font-size: 26px; letter-spacing: -0.5px; }
+  header h1 .tick { color: var(--accent); }
+  header p { color: var(--dim); font-size: 13px; margin-top: 6px; }
+
+  .tabs {
+    display: flex; gap: 8px; margin-bottom: 16px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 6px; width: 100%; max-width: 560px;
+  }
+  .tabs button {
+    flex: 1; padding: 12px; border: 0; border-radius: 8px;
+    background: transparent; color: var(--dim);
+    font: 600 14px var(--mono); cursor: pointer; transition: all .15s;
+  }
+  .tabs button.on { background: var(--accent); color: var(--accent-ink); }
+
+  .card {
+    width: 100%; max-width: 560px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 20px;
+  }
+  textarea {
+    width: 100%; min-height: 220px; resize: vertical;
+    background: var(--panel2); color: var(--ink);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px; font: 13px/1.5 var(--mono); outline: none;
+  }
+  textarea:focus, input:focus { border-color: var(--accent); }
+  .send-mode { display: flex; gap: 8px; margin-bottom: 12px; }
+  .mode-btn {
+    padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--panel2); color: var(--dim); font: 600 12px var(--mono); cursor: pointer;
+  }
+  .mode-btn.on { border-color: var(--accent); color: var(--accent); }
+  .file-picker {
+    display: none; border: 1px dashed var(--border); border-radius: 10px;
+    padding: 34px 16px; text-align: center; color: var(--dim); cursor: pointer;
+  }
+  .file-picker.visible { display: block; }
+  .file-picker strong { display: block; color: var(--ink); margin-bottom: 6px; }
+  .file-picker small { font-size: 11px; }
+  #file-in { display: none; }
+  .file-preview { display: none; margin-top: 16px; text-align: center; }
+  .file-preview.visible { display: block; }
+  .file-preview img, .file-preview video {
+    display: block; max-width: 100%; max-height: 360px; margin: 0 auto 10px;
+    border-radius: 10px; background: #000;
+  }
+  .file-name { color: var(--dim); font-size: 12px; word-break: break-word; }
+  .row { display: flex; gap: 10px; margin-top: 14px; align-items: center; flex-wrap: wrap; }
+  label.opt { color: var(--dim); font-size: 12px; display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .btn {
+    padding: 13px 22px; border: 0; border-radius: 10px;
+    background: var(--accent); color: var(--accent-ink);
+    font: 700 14px var(--mono); cursor: pointer; margin-left: auto;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn[disabled] { opacity: .5; cursor: wait; }
+
+  input#code-in {
+    width: 100%; text-align: center; letter-spacing: 14px; text-transform: uppercase;
+    font: 700 32px var(--mono); background: var(--panel2); color: var(--ink);
+    border: 1px solid var(--border); border-radius: 10px; padding: 16px 8px 16px 22px;
+    outline: none;
+  }
+
+  .result { margin-top: 16px; display: none; }
+  .bigcode {
+    text-align: center; font-size: 52px; font-weight: 700;
+    letter-spacing: 16px; padding-left: 16px; color: var(--accent);
+    background: var(--panel2); border: 1px dashed var(--accent);
+    border-radius: 12px; padding-top: 18px; padding-bottom: 18px;
+    user-select: all;
+  }
+  .hint { color: var(--dim); font-size: 12px; text-align: center; margin-top: 10px; }
+  .msg { margin-top: 12px; font-size: 13px; display: none; }
+  .msg.err { color: var(--danger); display: block; }
+  .msg.ok { color: var(--accent); display: block; }
+
+  pre#out {
+    display: none; margin-top: 16px; background: var(--panel2);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px; font: 13px/1.5 var(--mono);
+    white-space: pre-wrap; word-break: break-word; max-height: 420px; overflow: auto;
+  }
+  .copybar { display: none; margin-top: 10px; }
+  .qrbox {
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    padding: 16px; margin-bottom: 16px;
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 10px;
+  }
+  .qrbox .hint { margin-top: 0; }
+  #qrcode { background: #fff; padding: 10px; border-radius: 8px; line-height: 0; }
+  #qrcode canvas, #qrcode img { display: block; }
+  footer { color: var(--dim); font-size: 11px; margin-top: 28px; text-align: center; line-height: 1.7; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1><span class="tick">&gt;_</span> codedrop</h1>
+  <p>phone &rarr; any pc &middot; no account &middot; no trace &middot; self-destructs</p>
+</header>
+
+<div class="tabs">
+  <button id="tab-send" class="on">Send</button>
+  <button id="tab-recv">Receive</button>
+</div>
+
+<!-- SEND -->
+<div class="card" id="pane-send">
+  <div class="send-mode">
+    <button class="mode-btn on" id="text-mode-btn" type="button">Text</button>
+    <button class="mode-btn" id="file-mode-btn" type="button">Photo / video</button>
+  </div>
+  <textarea id="text-in" placeholder="Paste your code here..." spellcheck="false"></textarea>
+  <label class="file-picker" id="file-picker" for="file-in">
+    <strong>Choose a photo or video</strong>
+    <small>JPG, JPEG, PNG, GIF, WEBP, MP4 and other browser-supported formats · max 10 MB</small>
+  </label>
+  <input id="file-in" type="file" accept="image/*,video/*">
+  <div class="file-preview" id="file-preview">
+    <div id="file-preview-media"></div>
+    <div class="file-name" id="file-name"></div>
+  </div>
+  <div class="row">
+    <label class="opt"><input type="checkbox" id="burn" checked> burn after first read</label>
+    <button class="btn" id="send-btn">Get code</button>
+  </div>
+  <div class="msg" id="send-msg"></div>
+  <div class="result" id="send-result">
+    <div class="bigcode" id="bigcode"></div>
+    <div class="hint" id="ttl-hint"></div>
+  </div>
+</div>
+
+<!-- RECEIVE -->
+<div class="card" id="pane-recv" style="display:none">
+  <div class="qrbox" id="qrbox">
+    <div id="qrcode"></div>
+    <div class="hint">scan with your phone to open this site<br>then paste your code there &amp; type the 4-char code below</div>
+  </div>
+  <input id="code-in" maxlength="4" placeholder="&bull;&bull;&bull;&bull;" autocomplete="off" inputmode="text">
+  <div class="row">
+    <button class="btn" id="recv-btn">Fetch</button>
+  </div>
+  <div class="msg" id="recv-msg"></div>
+  <pre id="out"></pre>
+  <div class="file-preview" id="received-file">
+    <div id="received-file-media"></div>
+    <div class="file-name" id="received-file-name"></div>
+    <a class="btn" id="download-file" style="display:inline-block;margin-top:10px;text-decoration:none" download>Download file</a>
+  </div>
+  <div class="row copybar" id="copybar">
+    <button class="btn" id="copy-btn" style="margin-left:0">Copy all</button>
+  </div>
+</div>
+
+<footer>
+  pastes live in RAM only &middot; expire in 15 min &middot; gone after one read (if burn is on)<br>
+  nothing is written to disk, no cookies, no analytics
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  // tabs
+  function show(which) {
+    $("pane-send").style.display = which === "send" ? "" : "none";
+    $("pane-recv").style.display = which === "recv" ? "" : "none";
+    $("tab-send").classList.toggle("on", which === "send");
+    $("tab-recv").classList.toggle("on", which === "recv");
+    if (which === "recv") { makeQR(); $("code-in").focus(); }
+  }
+  $("tab-send").onclick = () => show("send");
+  $("tab-recv").onclick = () => show("recv");
+
+  // QR of this site's URL, shown on the Receive tab (school pc side).
+  // Scan with the phone -> opens the same site -> paste code there.
+  let qrDone = false;
+  function makeQR() {
+    if (qrDone) return;
+    if (typeof QRCode === "undefined") { // CDN blocked -> hide the box
+      $("qrbox").style.display = "none";
+      return;
+    }
+    new QRCode($("qrcode"), {
+      text: location.origin,
+      width: 148,
+      height: 148,
+      correctLevel: QRCode.CorrectLevel.M,
+    });
+    qrDone = true;
+  }
+
+  function setMsg(el, text, cls) {
+    el.textContent = text || "";
+    el.className = "msg" + (cls ? " " + cls : "");
+  }
+
+  // send
+  let sendMode = "text";
+  let selectedFile = null;
+  function setSendMode(mode) {
+    sendMode = mode;
+    $("text-in").style.display = mode === "text" ? "" : "none";
+    $("file-picker").classList.toggle("visible", mode === "file");
+    $("text-mode-btn").classList.toggle("on", mode === "text");
+    $("file-mode-btn").classList.toggle("on", mode === "file");
+  }
+  $("text-mode-btn").onclick = () => setSendMode("text");
+  $("file-mode-btn").onclick = () => setSendMode("file");
+  $("file-in").onchange = () => {
+    selectedFile = $("file-in").files[0] || null;
+    $("file-preview-media").replaceChildren();
+    $("file-preview").classList.toggle("visible", Boolean(selectedFile));
+    if (!selectedFile) return;
+    $("file-name").textContent = selectedFile.name + " (" + (selectedFile.size / 1024 / 1024).toFixed(2) + " MB)";
+    const url = URL.createObjectURL(selectedFile);
+    const preview = document.createElement(selectedFile.type.startsWith("video/") ? "video" : "img");
+    preview.src = url;
+    if (preview.tagName === "VIDEO") preview.controls = true;
+    $("file-preview-media").appendChild(preview);
+  };
+
+  $("send-btn").onclick = async () => {
+    const text = $("text-in").value;
+    setMsg($("send-msg"), "");
+    $("send-result").style.display = "none";
+    if (sendMode === "text" && !text.trim()) return setMsg($("send-msg"), "Paste something first.", "err");
+    if (sendMode === "file" && !selectedFile) return setMsg($("send-msg"), "Choose a photo or video first.", "err");
+    if (selectedFile && selectedFile.size > 10 * 1024 * 1024) return setMsg($("send-msg"), "Files must be 10 MB or smaller.", "err");
+    $("send-btn").disabled = true;
+    try {
+      const payload = sendMode === "file"
+        ? { kind: "file", name: selectedFile.name, mime: selectedFile.type, data: await readFile(selectedFile), burn: $("burn").checked }
+        : { kind: "text", text, burn: $("burn").checked };
+      const r = await fetch("/api/paste", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Failed.");
+      $("bigcode").textContent = d.code;
+      $("ttl-hint").textContent =
+        "type this on the other pc \u00b7 expires in " + d.ttlMinutes + " min" +
+        ($("burn").checked ? " or after first read" : "") +
+        (sendMode === "file" ? " · file ready to download" : "");
+      $("send-result").style.display = "block";
+    } catch (e) {
+      setMsg($("send-msg"), e.message, "err");
+    } finally {
+      $("send-btn").disabled = false;
+    }
+  };
+
+  function readFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error("Could not read that file."));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // receive
+  async function fetchPaste() {
+    const code = $("code-in").value.trim().toUpperCase();
+    setMsg($("recv-msg"), "");
+    $("out").style.display = "none";
+    $("copybar").style.display = "none";
+    $("received-file").classList.remove("visible");
+    if (code.length !== 4) return setMsg($("recv-msg"), "Enter the 4-character code.", "err");
+    $("recv-btn").disabled = true;
+    try {
+      const r = await fetch("/api/paste?code=" + encodeURIComponent(code));
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Failed.");
+      if (d.kind === "file") {
+        const media = document.createElement(d.mime.startsWith("video/") ? "video" : "img");
+        media.src = d.data;
+        if (media.tagName === "VIDEO") media.controls = true;
+        $("received-file-media").replaceChildren(media);
+        $("received-file-name").textContent = d.name;
+        $("download-file").href = d.data;
+        $("download-file").download = d.name;
+        $("received-file").classList.add("visible");
+      } else {
+        $("out").textContent = d.text;
+        $("out").style.display = "block";
+        $("copybar").style.display = "flex";
+      }
+      setMsg($("recv-msg"), "Got it. This code is now dead.", "ok");
+    } catch (e) {
+      setMsg($("recv-msg"), e.message, "err");
+    } finally {
+      $("recv-btn").disabled = false;
+    }
+  }
+  $("recv-btn").onclick = fetchPaste;
+  $("code-in").addEventListener("keydown", (e) => { if (e.key === "Enter") fetchPaste(); });
+  $("code-in").addEventListener("input", () => {
+    if ($("code-in").value.length === 4) fetchPaste();
+  });
+
+  $("copy-btn").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText($("out").textContent);
+      $("copy-btn").textContent = "Copied!";
+    } catch {
+      // clipboard may be blocked on locked-down pcs: fall back to select
+      const range = document.createRange();
+      range.selectNodeContents($("out"));
+      const sel = getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      $("copy-btn").textContent = "Press Ctrl+C";
+    }
+    setTimeout(() => ($("copy-btn").textContent = "Copy all"), 2000);
+  };
+</script>
+</body>
+</html>
