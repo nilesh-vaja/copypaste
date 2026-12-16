@@ -4,6 +4,10 @@ Send text, photos and videos from one device to another with a 4-character code.
 
 **Live site:** https://copypaste-0s5h.onrender.com/
 
+## Demo
+
+https://github.com/user-attachments/assets/051fe441-0a1d-44f4-af98-ca8553d6ff8b
+
 ## How it works
 
 1. Open the site and choose **Text** or **Photo / video**.
@@ -48,6 +52,3 @@ Then open http://localhost:3000.
 ## Future scope
 
 Longer secure codes, rate limiting, password protection and upload progress.
-
-
-
