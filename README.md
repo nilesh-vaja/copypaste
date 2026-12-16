@@ -6,7 +6,7 @@ Send text, photos and videos from one device to another with a 4-character code.
 
 ## Demo
 
-https://github.com/user-attachments/assets/051fe441-0a1d-44f4-af98-ca8553d6ff8b
+https://github.com/user-attachments/assets/598a70ca-1bcc-4195-acdc-3c987de6b104
 
 ## How it works
 
